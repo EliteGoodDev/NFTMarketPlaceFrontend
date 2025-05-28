@@ -1,12 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
-import { ethers } from 'ethers';
 import { Alchemy } from 'alchemy-sdk';
 import { CONFIG } from '../config';
 import axios from 'axios';
 import { Web3Context } from './context';
 
 import '@rainbow-me/rainbowkit/styles.css';
-
 import {
   getDefaultConfig,
   RainbowKitProvider,
@@ -20,8 +18,7 @@ import {
   QueryClientProvider,
   QueryClient,
 } from "@tanstack/react-query";
-
-import { useAccount } from 'wagmi';
+import { useAccount, useReadContract } from 'wagmi';
 
 const config = getDefaultConfig({
   appName: 'NFT marketplace',
@@ -34,15 +31,12 @@ const queryClient = new QueryClient();
 const Web3ProviderContent = ({ children }) => {
   const { address, isConnected } = useAccount();
   const [account, setAccount] = useState('');
-  const [provider, setProvider] = useState(null);
   const [alchemy, setAlchemy] = useState(null);
   const [nfts, setNfts] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [totalSupply, setTotalSupply] = useState(0);
   const [allTraits, setAllTraits] = useState({});
-  const [marketplaceFee_origin, setMarketplaceFee_origin] = useState(0);
-  const [creatorRoyalty_origin, setCreatorRoyalty_origin] = useState(0);
 
   useEffect(() => {
     if (isConnected) {
@@ -50,40 +44,9 @@ const Web3ProviderContent = ({ children }) => {
     }
   }, [address, isConnected]);
 
-  // Initialize providers
   useEffect(() => {
-    if (window.ethereum) {
-      const provider = new ethers.BrowserProvider(window.ethereum);
-      setProvider(provider);
-      setAlchemy(new Alchemy(CONFIG.ALCHEMY_CONFIG));
-
-      // Listen for account changes
-      window.ethereum.on('accountsChanged', (accounts) => {
-        setAccount(accounts[0] || '');
-      });
-
-      // Listen for chain changes
-      window.ethereum.on('chainChanged', () => {
-        window.location.reload();
-      });
-    }
+    setAlchemy(new Alchemy(CONFIG.ALCHEMY_CONFIG));
   }, []);
-
-  const fetchMarketplaceFee = useCallback(async () => {
-    if (!provider) return;
-    const MARKETPLACE_FEE_ABI = ["function platformFee() view returns (uint256)"];
-    const contract = new ethers.Contract(CONFIG.MARKETPLACE_CONTRACT_ADDRESS, MARKETPLACE_FEE_ABI, provider);
-    const fee = await contract.platformFee();
-    setMarketplaceFee_origin(parseInt(fee));
-  }, [provider]);
-
-  const fetchCreatorRoyalty = useCallback(async () => {
-    if (!provider) return;
-    const ROYALTY_PERCENTAGE_ABI = ["function royaltyPercentage() view returns (uint256)"];
-    const contract = new ethers.Contract(CONFIG.COLLECTION_ADDRESS, ROYALTY_PERCENTAGE_ABI, provider);
-    const royalty = await contract.royaltyPercentage();
-    setCreatorRoyalty_origin(parseInt(royalty));
-  }, [provider]);
 
   const fetchCollectionData = useCallback(async () => {
     if (!alchemy) return;
@@ -154,14 +117,44 @@ const Web3ProviderContent = ({ children }) => {
     fetchCollectionData();
   }, [alchemy, fetchCollectionData]);
 
+  const { data: marketplaceFee_origin, error: marketplaceFeeError } = useReadContract({
+    address: CONFIG.MARKETPLACE_CONTRACT_ADDRESS,
+    abi: [{
+      name: 'platformFee',
+      type: 'function',
+      stateMutability: 'view',
+      inputs: [],
+      outputs: [{ type: 'uint256' }]
+    }],
+    functionName: 'platformFee',
+    chainId: CONFIG.CHAIN_ID,
+  });
+
+  const { data: creatorRoyalty_origin, error: creatorRoyaltyError } = useReadContract({
+    address: CONFIG.COLLECTION_ADDRESS,
+    abi: [{
+      name: 'royaltyPercentage',
+      type: 'function',
+      stateMutability: 'view',
+      inputs: [],
+      outputs: [{ type: 'uint256' }]
+    }],
+    functionName: 'royaltyPercentage',
+    chainId: CONFIG.CHAIN_ID,
+  });
+
+  // Add this to debug
   useEffect(() => {
-    fetchMarketplaceFee();
-    fetchCreatorRoyalty();
-  }, [fetchMarketplaceFee, fetchCreatorRoyalty]);
+    if (marketplaceFeeError) {
+      console.error('Marketplace fee error:', marketplaceFeeError);
+    }
+    if (creatorRoyaltyError) {
+      console.error('Creator royalty error:', creatorRoyaltyError);
+    }
+  }, [marketplaceFeeError, creatorRoyaltyError]);
 
   const value = {
     account,
-    provider,
     isLoading,
     error,
     nfts,
@@ -169,8 +162,8 @@ const Web3ProviderContent = ({ children }) => {
     totalSupply,
     allTraits,
     fetchCollectionData,
-    marketplaceFee_origin,
-    creatorRoyalty_origin,
+    marketplaceFee_origin: marketplaceFee_origin ? Number(marketplaceFee_origin) : 0,
+    creatorRoyalty_origin: creatorRoyalty_origin ? Number(creatorRoyalty_origin) : 0,
   };
 
   return (
