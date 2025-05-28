@@ -5,6 +5,31 @@ import { CONFIG } from '../config';
 import axios from 'axios';
 import { Web3Context } from './context';
 
+import '@rainbow-me/rainbowkit/styles.css';
+
+import {
+  getDefaultConfig,
+  RainbowKitProvider,
+} from '@rainbow-me/rainbowkit';
+import { WagmiProvider } from 'wagmi';
+import {
+  sepolia,
+  mainnet
+} from 'wagmi/chains';
+import {
+  QueryClientProvider,
+  QueryClient,
+} from "@tanstack/react-query";
+
+const config = getDefaultConfig({
+  appName: 'NFT marketplace',
+  projectId: import.meta.env.VITE_WALLET_CONNECT_PROJECT_ID,
+  chains: [mainnet, sepolia],
+});
+
+const queryClient = new QueryClient();
+
+
 export const Web3Provider = ({ children }) => {
   const [account, setAccount] = useState('');
   const [provider, setProvider] = useState(null);
@@ -213,8 +238,14 @@ export const Web3Provider = ({ children }) => {
   };
 
   return (
-    <Web3Context.Provider value={value}>
-      {children}
-    </Web3Context.Provider>
+    <WagmiProvider config={config}>
+      <QueryClientProvider client={queryClient}>
+        <RainbowKitProvider>
+          <Web3Context.Provider value={value}>
+            {children}
+          </Web3Context.Provider>
+        </RainbowKitProvider>
+      </QueryClientProvider>
+    </WagmiProvider>
   );
 };
