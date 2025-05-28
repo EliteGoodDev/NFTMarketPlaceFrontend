@@ -21,6 +21,8 @@ import {
   QueryClient,
 } from "@tanstack/react-query";
 
+import { useAccount } from 'wagmi';
+
 const config = getDefaultConfig({
   appName: 'NFT marketplace',
   projectId: import.meta.env.VITE_WALLET_CONNECT_PROJECT_ID,
@@ -29,8 +31,8 @@ const config = getDefaultConfig({
 
 const queryClient = new QueryClient();
 
-
-export const Web3Provider = ({ children }) => {
+const Web3ProviderContent = ({ children }) => {
+  const { address, isConnected } = useAccount();
   const [account, setAccount] = useState('');
   const [provider, setProvider] = useState(null);
   const [alchemy, setAlchemy] = useState(null);
@@ -42,6 +44,12 @@ export const Web3Provider = ({ children }) => {
   const [allTraits, setAllTraits] = useState({});
   const [marketplaceFee_origin, setMarketplaceFee_origin] = useState(0);
   const [creatorRoyalty_origin, setCreatorRoyalty_origin] = useState(0);
+
+  useEffect(() => {
+    if (isConnected) {
+      setAccount(address);
+    }
+  }, [address, isConnected]);
 
   // Initialize providers
   useEffect(() => {
@@ -238,12 +246,20 @@ export const Web3Provider = ({ children }) => {
   };
 
   return (
+    <Web3Context.Provider value={value}>
+      {children}
+    </Web3Context.Provider>
+  );
+};
+
+export const Web3Provider = ({ children }) => {
+  return (
     <WagmiProvider config={config}>
       <QueryClientProvider client={queryClient}>
         <RainbowKitProvider>
-          <Web3Context.Provider value={value}>
+          <Web3ProviderContent>
             {children}
-          </Web3Context.Provider>
+          </Web3ProviderContent>
         </RainbowKitProvider>
       </QueryClientProvider>
     </WagmiProvider>
