@@ -15,7 +15,7 @@ const NFTDetail = () => {
   const [offers, setOffers] = useState([]);
   const [isInitializing, setIsInitializing] = useState(true);
 
-  const { account, marketplaceFee_origin, creatorRoyalty_origin, nfts, connectWallet, setNfts } = useWeb3();
+  const { account, marketplaceFee_origin, creatorRoyalty_origin, nfts, setNfts } = useWeb3();
   const [madeOffer, setMadeOffer] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalType, setModalType] = useState("list");
@@ -26,7 +26,7 @@ const NFTDetail = () => {
 
   useEffect(() => {
     if (!account) {
-      connectWallet();
+      return;
     }
     setMadeOffer(false);
     if (offers.length > 0) {
@@ -36,7 +36,7 @@ const NFTDetail = () => {
         }
       });
     }
-  }, [offers, account, connectWallet]);
+  }, [offers, account]);
 
   useEffect(() => {
     async function fetchNftData() {

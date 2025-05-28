@@ -36,7 +36,6 @@ const Web3ProviderContent = ({ children }) => {
   const [account, setAccount] = useState('');
   const [provider, setProvider] = useState(null);
   const [alchemy, setAlchemy] = useState(null);
-  const [isConnecting, setIsConnecting] = useState(false);
   const [nfts, setNfts] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -69,75 +68,6 @@ const Web3ProviderContent = ({ children }) => {
       });
     }
   }, []);
-
-  const connectWallet = async () => {
-    try {
-      setIsConnecting(true);
-      setError(null);
-      
-      if (!window.ethereum) {
-        throw new Error('Please install MetaMask to use this feature!');
-      }
-
-      const provider = new ethers.BrowserProvider(window.ethereum);
-      const accounts = await provider.send("eth_requestAccounts", []);
-      
-      if (accounts.length > 0) {
-        setAccount(accounts[0]);
-        await checkNetwork();
-      }
-    } catch (error) {
-      console.error('Error connecting wallet:', error);
-      setError(error.message);
-    } finally {
-      setIsConnecting(false);
-    }
-  };
-
-  const checkNetwork = async () => {
-    if (!provider) return;
-
-    try {
-      const network = await provider.getNetwork();
-      if (network.chainId !== BigInt(CONFIG.CHAIN_ID)) {
-        try {
-          await window.ethereum.request({
-            method: 'wallet_switchEthereumChain',
-            params: [{ chainId: `0x${CONFIG.CHAIN_ID.toString(16)}` }],
-          });
-        } catch (switchError) {
-          // This error code indicates that the chain has not been added to MetaMask.
-          if (switchError.code === 4902) {
-            try {
-              await window.ethereum.request({
-                method: 'wallet_addEthereumChain',
-                params: [
-                  {
-                    chainId: `0x${CONFIG.CHAIN_ID.toString(16)}`,
-                    chainName: CONFIG.CHAIN_NAME,
-                    nativeCurrency: {
-                      name: 'Ethereum',
-                      symbol: CONFIG.CURRENCY_SYMBOL,
-                      decimals: 18,
-                    },
-                    rpcUrls: [CONFIG.RPC_URL],
-                    blockExplorerUrls: [CONFIG.BLOCK_EXPLORER_URL],
-                  },
-                ],
-              });
-            } catch {
-              throw new Error('Failed to add Sepolia network to MetaMask');
-            }
-          } else {
-            throw new Error('Failed to switch to Sepolia network');
-          }
-        }
-      }
-    } catch (error) {
-      console.error('Network check error:', error);
-      setError(error.message);
-    }
-  };
 
   const fetchMarketplaceFee = useCallback(async () => {
     if (!provider) return;
@@ -232,14 +162,12 @@ const Web3ProviderContent = ({ children }) => {
   const value = {
     account,
     provider,
-    isConnecting,
     isLoading,
     error,
     nfts,
     setNfts,
     totalSupply,
     allTraits,
-    connectWallet,
     fetchCollectionData,
     marketplaceFee_origin,
     creatorRoyalty_origin,

@@ -7,7 +7,6 @@ const NFTGrid = ({ filteredNfts }) => {
 
   const handleNFTClick = async (nft) => {
     if (!account) {
-      alert("Please connect your wallet to view the NFT details");
       return;
     }
     navigate(`/nft/${nft.id}`);
