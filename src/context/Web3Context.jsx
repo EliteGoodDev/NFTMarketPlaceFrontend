@@ -11,8 +11,7 @@ import {
 } from '@rainbow-me/rainbowkit';
 import { WagmiProvider } from 'wagmi';
 import {
-  sepolia,
-  mainnet
+  sepolia
 } from 'wagmi/chains';
 import {
   QueryClientProvider,
@@ -23,7 +22,8 @@ import { useAccount, useReadContract } from 'wagmi';
 const config = getDefaultConfig({
   appName: 'NFT marketplace',
   projectId: import.meta.env.VITE_WALLET_CONNECT_PROJECT_ID,
-  chains: [mainnet, sepolia],
+  chains: [sepolia],
+  autoConnect: true,
 });
 
 const queryClient = new QueryClient();
@@ -127,7 +127,6 @@ const Web3ProviderContent = ({ children }) => {
       outputs: [{ type: 'uint256' }]
     }],
     functionName: 'platformFee',
-    chainId: CONFIG.CHAIN_ID,
   });
 
   const { data: creatorRoyalty_origin, error: creatorRoyaltyError } = useReadContract({
@@ -140,7 +139,6 @@ const Web3ProviderContent = ({ children }) => {
       outputs: [{ type: 'uint256' }]
     }],
     functionName: 'royaltyPercentage',
-    chainId: CONFIG.CHAIN_ID,
   });
 
   // Add this to debug
@@ -171,13 +169,18 @@ const Web3ProviderContent = ({ children }) => {
       {children}
     </Web3Context.Provider>
   );
-};
+}; 
 
 export const Web3Provider = ({ children }) => {
   return (
     <WagmiProvider config={config}>
       <QueryClientProvider client={queryClient}>
-        <RainbowKitProvider>
+        <RainbowKitProvider 
+          modalSize="compact" 
+          showRecentTransactions={false} 
+          initialChain={sepolia}
+          connectMode="manual"
+        >
           <Web3ProviderContent>
             {children}
           </Web3ProviderContent>
