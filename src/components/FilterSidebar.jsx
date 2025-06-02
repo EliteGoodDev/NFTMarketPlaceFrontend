@@ -9,6 +9,7 @@ const FilterSidebar = ({ onFilterChange, traits = {} }) => {
   const [filters, setFilters] = useState({
     priceRange: '',
     sortBy: 'newest',
+    filterBy: 'all',
     traits: initialTraits
   });
 
@@ -56,6 +57,19 @@ const FilterSidebar = ({ onFilterChange, traits = {} }) => {
           <option value="oldest">Token ID: High to Low</option>
           <option value="price-low">Price: Low to High</option>
           <option value="price-high">Price: High to Low</option>
+        </select>
+      </div>
+
+      <div className="mb-8">
+        <h3 className="text-lg font-semibold mb-3 text-gray-200">Filter by</h3>
+        <select
+          className="w-full p-3 bg-gray-800 text-white border border-pink-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 focus:border-transparent transition-all hover:cursor-pointer"
+          value={filters.filterBy}
+          onChange={e => handleFilterChange('filterBy', e.target.value)}
+        >
+          <option value="recently_listed">Recently Listed</option>
+          <option value="listed">Listed</option>
+          <option value="all">All</option>
         </select>
       </div>
 

@@ -1,9 +1,11 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { useWeb3 } from '../context/useWeb3';
 import { useState, useEffect, useCallback } from 'react';
-import { ethers } from 'ethers';
 import axios from 'axios';
 import { CONFIG } from '../config';
+import { useReadContract, useWriteContract } from 'wagmi';
+import { abi } from '../abi';
+import { parseEther, formatEther} from 'viem'
 
 const NFTDetail = () => {
   const { id } = useParams();
@@ -23,6 +25,39 @@ const NFTDetail = () => {
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [showFailModal, setShowFailModal] = useState(false);
   const [modalMessage, setModalMessage] = useState('');
+
+
+  const { writeContractAsync } = useWriteContract();
+
+  const {data: owner} = useReadContract({
+    address: CONFIG.COLLECTION_ADDRESS,
+    abi: [
+      {
+        name: 'ownerOf',
+        type: 'function',
+        stateMutability: 'view',
+        inputs: [{ type: 'uint256' }],
+        outputs: [{ type: 'address' }]
+      }
+    ],
+    functionName: 'ownerOf',
+    args: [id]
+  });
+
+  const {data: approvedAddress} = useReadContract({
+    address: CONFIG.COLLECTION_ADDRESS,
+    abi: [
+      {
+        name: 'getApproved',
+        type: 'function',
+        stateMutability: 'view',
+        inputs: [{ type: 'uint256' }],
+        outputs: [{ type: 'address' }]
+      }
+    ],
+    functionName: 'getApproved',
+    args: [id]
+  })
 
   useEffect(() => {
     if (!account) {
@@ -49,15 +84,11 @@ const NFTDetail = () => {
       setNftListed(selectedNft && selectedNft.price == 0 ? false: true);
       setIsNftOwner(false);
       if (selectedNft) {
-        const provider = new ethers.BrowserProvider(window.ethereum);
-        const signer = await provider.getSigner();
-        const contract = new ethers.Contract(CONFIG.COLLECTION_ADDRESS, CONFIG.COLLECTION_ABI, signer);
-        const owner = await contract.ownerOf(selectedNft.id);
         if (owner.toLowerCase() == account.toLowerCase()) {
           setIsNftOwner(true);
         }
       }
-      if(selectedNft){
+      if(selectedNft && owner){
         const offers = await axios.get(`${CONFIG.API_URL}/offers/nft/${selectedNft.id}`).then(res => res.data);
         setOffers(offers);
       }
@@ -68,51 +99,42 @@ const NFTDetail = () => {
       setIsInitializing(false);
     }
     fetchNftData();
-  }, [id, nfts, account, selectedNft]);
+  }, [id, nfts, account, selectedNft, owner]);
 
   if (!selectedNft) {
     return <div>NFT not found</div>;
   }
 
-  const getMarketplaceContract = async () => {
-    const provider = new ethers.BrowserProvider(window.ethereum);
-    const signer = await provider.getSigner();
-    return new ethers.Contract(
-      CONFIG.MARKETPLACE_CONTRACT_ADDRESS,
-      CONFIG.MARKETPLACE_ABI,
-      signer
-    );
-  };
-
-  const getCollectionContract = async () => {
-    const provider = new ethers.BrowserProvider(window.ethereum);
-    const signer = await provider.getSigner();
-    return new ethers.Contract(
-      CONFIG.COLLECTION_ADDRESS,
-      CONFIG.COLLECTION_ABI,
-      signer
-    );
-  };
-
   const handleAcceptOffer = async (offer) => {
     try{
       setIsLoading(true);
-      const collectionContract = await getCollectionContract();
-      const marketplaceContract = await getMarketplaceContract();
-      const approvedAddress = await collectionContract.getApproved(selectedNft.id);
       if(approvedAddress.toLowerCase() != CONFIG.MARKETPLACE_CONTRACT_ADDRESS.toLowerCase()){
-        const approveTx = await collectionContract.approve(
-          CONFIG.MARKETPLACE_CONTRACT_ADDRESS, 
-          selectedNft.id
-        );
-        await approveTx.wait();
+        
+        await writeContractAsync({
+          address: CONFIG.COLLECTION_ADDRESS,
+          abi: [
+            {
+              name: 'approve',
+              type: 'function',
+              stateMutability: 'nonpayable',
+              inputs: [{ type: 'address', name: 'to' }, { type: 'uint256', name: 'tokenId' }],
+              outputs: []
+            }
+          ],
+          functionName: 'approve',
+          args: [CONFIG.MARKETPLACE_CONTRACT_ADDRESS, selectedNft.id]
+        })
         console.log('NFT approved successfully');
       }
-      const acceptTx = await marketplaceContract.acceptOffer(selectedNft.id, offer.nft_offer_address);
-      await acceptTx.wait();
+      await writeContractAsync({
+        address: CONFIG.MARKETPLACE_CONTRACT_ADDRESS,
+        abi: abi,
+        functionName: 'acceptOffer',
+        args: [selectedNft.id, offer.nft_offer_address]
+      })
       console.log('NFT offer accepted successfully');
     if(nftListed){
-      axios.delete(`${CONFIG.API_URL}/listnft/${selectedNft.id}`);
+      await axios.delete(`${CONFIG.API_URL}/listnft/${selectedNft.id}`);
       const newnfts = nfts.map(nft => {
         if(nft.id == selectedNft.id){
           return {
@@ -128,7 +150,7 @@ const NFTDetail = () => {
         offererAddress: offer.nft_offer_address,
         nftId: selectedNft.id
       }
-      axios.delete(`${CONFIG.API_URL}/offers`, {
+      await axios.delete(`${CONFIG.API_URL}/offers`, {
         data: data
       });
       const newoffers = offers.filter(originaloffer => originaloffer.nft_offer_address != offer.nft_offer_address);
@@ -148,11 +170,15 @@ const NFTDetail = () => {
   const handleBuyNow = async () => {
     try{
       setIsLoading(true);
-      const marketplaceContract = await getMarketplaceContract();
-      const buyTx = await marketplaceContract.buyNFT(selectedNft.id, {value: ethers.parseEther(selectedNft.price.toString())});
-      await buyTx.wait();
+      await writeContractAsync({
+        address: CONFIG.MARKETPLACE_CONTRACT_ADDRESS,
+        abi: abi,
+        functionName: 'buyNFT',
+        args: [selectedNft.id],
+        value: parseEther(selectedNft.price.toString())
+      })
       console.log('NFT bought successfully');
-      axios.delete(`${CONFIG.API_URL}/listnft/${selectedNft.id}`);
+      await axios.delete(`${CONFIG.API_URL}/listnft/${selectedNft.id}`);
       const newnfts = nfts.map(nft => {
         if(nft.id == selectedNft.id){
           return {
@@ -168,7 +194,7 @@ const NFTDetail = () => {
           offererAddress: account,
           nftId: selectedNft.id
         }
-        axios.delete(`${CONFIG.API_URL}/offers`, {
+        await axios.delete(`${CONFIG.API_URL}/offers`, {
           data: data
         });
         const newoffers = offers.filter(offer => offer.nft_offer_address != account);
@@ -189,9 +215,12 @@ const NFTDetail = () => {
   const handleUnlistNft = async () => {
     try{
       setIsLoading(true);
-      const marketplaceContract = await getMarketplaceContract();
-      const unlistTx = await marketplaceContract.cancelListing(selectedNft.id);
-      await unlistTx.wait();
+      await writeContractAsync({
+        address: CONFIG.MARKETPLACE_CONTRACT_ADDRESS,
+        abi: abi,
+        functionName: 'cancelListing',
+        args: [selectedNft.id]
+      })
       console.log('NFT unlisted successfully');
       await axios.delete(`${CONFIG.API_URL}/listnft/${selectedNft.id}`)
       const newnfts = nfts.map(nft => {
@@ -219,22 +248,25 @@ const NFTDetail = () => {
 
     try{
       setIsLoading(true);
-      const marketplaceContract = await getMarketplaceContract();
-      const offerTx = await marketplaceContract.cancelOffer(selectedNft.id);
-      await offerTx.wait();
+      await writeContractAsync({
+        address: CONFIG.MARKETPLACE_CONTRACT_ADDRESS,
+        abi: abi,
+        functionName: 'cancelOffer',
+        args: [selectedNft.id]
+      })
       console.log('NFT offer canceled successfully');
       const data = {
         offererAddress: account,
         nftId: selectedNft.id
       }
     
-    axios.delete(`${CONFIG.API_URL}/offers`, {
-      data: data
-    })
-    const newoffers = offers.filter(offer => offer.nft_offer_address != account);
-    setOffers(newoffers);
-    setIsLoading(false);
-    setModalMessage('Offer canceled successfully');
+      await axios.delete(`${CONFIG.API_URL}/offers`, {
+        data: data
+      })
+      const newoffers = offers.filter(offer => offer.nft_offer_address != account);
+      setOffers(newoffers);
+      setIsLoading(false);
+      setModalMessage('Offer canceled successfully');
     setIsModalOpen(false);
     setShowSuccessModal(true);
     }catch(error){
@@ -257,17 +289,17 @@ const NFTDetail = () => {
     // Add this function to calculate fees
   const calculateFees = (price) => {
     // Convert to wei for precise calculations
-    const priceInWei = ethers.parseEther(price.toString());
+    const priceInWei = parseEther(price.toString());
     const marketplaceFeeInWei = (priceInWei * BigInt(marketplaceFee_origin)) / BigInt(10000);
     const creatorRoyaltyInWei = (priceInWei * BigInt(creatorRoyalty_origin)) / BigInt(10000);
     const totalFeesInWei = marketplaceFeeInWei + creatorRoyaltyInWei;
     const youReceiveInWei = priceInWei - totalFeesInWei;
 
     return {
-      marketplaceFee: Number(ethers.formatEther(marketplaceFeeInWei)),
-      creatorRoyalty: Number(ethers.formatEther(creatorRoyaltyInWei)),
-      totalFees: Number(ethers.formatEther(totalFeesInWei)),
-      youReceive: Number(ethers.formatEther(youReceiveInWei))
+      marketplaceFee: Number(formatEther(marketplaceFeeInWei)),
+      creatorRoyalty: Number(formatEther(creatorRoyaltyInWei)),
+      totalFees: Number(formatEther(totalFeesInWei)),
+      youReceive: Number(formatEther(youReceiveInWei))
     };
   };
 
@@ -288,26 +320,30 @@ const NFTDetail = () => {
 
     try {
       setIsLoading(true);
-      const collectionContract = await getCollectionContract();
-      const marketplaceContract = await getMarketplaceContract();
-
-      // First approve the marketplace contract
-      const approvedAddress = await collectionContract.getApproved(selectedNft.id);
         if(approvedAddress.toLowerCase() != CONFIG.MARKETPLACE_CONTRACT_ADDRESS.toLowerCase()){
-          const approveTx = await collectionContract.approve(
-            CONFIG.MARKETPLACE_CONTRACT_ADDRESS, 
-            selectedNft.id
-          );
-        await approveTx.wait();
-        console.log('NFT approved successfully');
-      }
-
+          await writeContractAsync({
+            address: CONFIG.COLLECTION_ADDRESS,
+            abi: [
+              {
+                name: 'approve',
+                type: 'function',
+                stateMutability: 'nonpayable',
+                inputs: [{ type: 'address', name: 'to' }, { type: 'uint256', name: 'tokenId' }],
+                outputs: []
+              }
+            ],
+            functionName: 'approve',
+            args: [CONFIG.MARKETPLACE_CONTRACT_ADDRESS, selectedNft.id]
+          })
+        }
+          console.log('NFT approved successfully');
       // Then list the NFT
-      const listTx = await marketplaceContract.listNFT(
-        selectedNft.id, 
-        ethers.parseEther(listPrice.toString())
-      );
-      await listTx.wait();
+      await writeContractAsync({
+        address: CONFIG.MARKETPLACE_CONTRACT_ADDRESS,
+        abi: abi,
+        functionName: 'listNFT',
+        args: [selectedNft.id, parseEther(listPrice.toString())]
+      })
       console.log('NFT listed successfully');
 
       // After successful blockchain transaction, update backend
@@ -347,14 +383,14 @@ const NFTDetail = () => {
 
     try {
       setIsLoading(true);
-      const marketplaceContract = await getMarketplaceContract();
-      const offerTx = await marketplaceContract.makeOffer(
-        selectedNft.id,
-        offerExpiration,
-        { value: ethers.parseEther(listPrice.toString()) }  // Send ETH with the transaction
-      );
-      await offerTx.wait();
-      
+      await writeContractAsync({
+        address: CONFIG.MARKETPLACE_CONTRACT_ADDRESS,
+        abi: abi,
+        functionName: 'makeOffer',
+        args: [selectedNft.id, offerExpiration],
+        value: parseEther(listPrice.toString())
+      })
+      console.log('NFT offer made successfully');
       const data = {
         offererAddress: account,
         nftId: selectedNft.id,
@@ -384,26 +420,30 @@ const NFTDetail = () => {
 
     try {
       setIsLoading(true);
-      const collectionContract = await getCollectionContract();
-      const marketplaceContract = await getMarketplaceContract();
-
-      // First approve the marketplace contract
-      const approvedAddress = await collectionContract.getApproved(selectedNft.id);
-        if(approvedAddress.toLowerCase() != CONFIG.MARKETPLACE_CONTRACT_ADDRESS.toLowerCase()){
-          const approveTx = await collectionContract.approve(
-            CONFIG.MARKETPLACE_CONTRACT_ADDRESS, 
-            selectedNft.id
-          );
-        await approveTx.wait();
+      if(approvedAddress.toLowerCase() != CONFIG.MARKETPLACE_CONTRACT_ADDRESS.toLowerCase()){
+          await writeContractAsync({
+            address: CONFIG.COLLECTION_ADDRESS,
+            abi: [
+              {
+                name: 'approve',
+                type: 'function',
+                stateMutability: 'nonpayable',
+                inputs: [{ type: 'address', name: 'to' }, { type: 'uint256', name: 'tokenId' }],
+                outputs: []
+              }
+            ],
+            functionName: 'approve',
+            args: [CONFIG.MARKETPLACE_CONTRACT_ADDRESS, selectedNft.id]
+          })
+        }
         console.log('NFT approved successfully');
-      }
-
       // Then list the NFT
-      const listTx = await marketplaceContract.updateListingPrice(
-        selectedNft.id, 
-        ethers.parseEther(listPrice.toString())
-      );
-      await listTx.wait();
+      await writeContractAsync({
+        address: CONFIG.MARKETPLACE_CONTRACT_ADDRESS,
+        abi: abi,
+        functionName: 'updateListingPrice',
+        args: [selectedNft.id, parseEther(listPrice.toString())]
+      })
       console.log('NFT listed successfully');
 
       const data = {
@@ -441,20 +481,21 @@ const NFTDetail = () => {
     }
     try {
       setIsLoading(true);
-      const marketplaceContract = await getMarketplaceContract();
-      const offerTx = await marketplaceContract.makeOffer(
-        selectedNft.id,
-        offerExpiration,
-        { value: ethers.parseEther(listPrice.toString()) }  // Send ETH with the transaction
-      );
-      await offerTx.wait();
-    const data = {
-      offererAddress: account,
-      nftId: selectedNft.id,
-      price: listPrice,
-      expireTimestamp: offerExpiration
-    }
-      axios.put(`${CONFIG.API_URL}/offers`, data)
+      await writeContractAsync({
+        address: CONFIG.MARKETPLACE_CONTRACT_ADDRESS,
+        abi: abi,
+        functionName: 'makeOffer',
+        args: [selectedNft.id, offerExpiration],
+        value: parseEther(listPrice.toString())
+      })
+      console.log('NFT offer made successfully');
+      const data = {
+        offererAddress: account,
+        nftId: selectedNft.id,
+        price: listPrice,
+        expireTimestamp: offerExpiration
+      }
+      await axios.put(`${CONFIG.API_URL}/offers`, data)
       const newoffers = offers.map(offer => {
         if(offer.nft_offer_address == account){
           return {

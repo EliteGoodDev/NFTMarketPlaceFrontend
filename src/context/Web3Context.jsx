@@ -177,7 +177,7 @@ export const Web3Provider = ({ children }) => {
       <QueryClientProvider client={queryClient}>
         <RainbowKitProvider 
           modalSize="compact" 
-          showRecentTransactions={false} 
+          showRecentTransactions={false}
           initialChain={sepolia}
           connectMode="manual"
         >
