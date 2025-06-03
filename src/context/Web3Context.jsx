@@ -88,16 +88,31 @@ const Web3ProviderContent = ({ children }) => {
       });
 
       const traitsMap = {};
+      const traitCounts = {}; // New object to store counts
+
       transformedNFTs.forEach(nft => {
         Object.entries(nft.traits).forEach(([traitType, value]) => {
-          if (!traitsMap[traitType]) traitsMap[traitType] = new Set();
+          if (!traitsMap[traitType]) {
+            traitsMap[traitType] = new Set();
+            traitCounts[traitType] = {}; // Initialize counts for this trait type
+          }
           traitsMap[traitType].add(value);
+          
+          // Count occurrences of each trait value
+          if (!traitCounts[traitType][value]) {
+            traitCounts[traitType][value] = 0;
+          }
+          traitCounts[traitType][value]++;
         });
       });
-      // Convert sets to arrays
+
+      // Convert sets to arrays and include counts
       const allTraitsObj = {};
       Object.entries(traitsMap).forEach(([trait, values]) => {
-        allTraitsObj[trait] = Array.from(values);
+        allTraitsObj[trait] = Array.from(values).map(value => ({
+          value,
+          count: traitCounts[trait][value]
+        }));
       });
       setAllTraits(allTraitsObj);
 

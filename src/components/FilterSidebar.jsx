@@ -36,6 +36,7 @@ const FilterSidebar = ({ onFilterChange, traits = {} }) => {
         [trait]: value
       }
     };
+    console.log(newFilters);
     setFilters(newFilters);
     onFilterChange(newFilters);
   };
@@ -137,7 +138,7 @@ const FilterSidebar = ({ onFilterChange, traits = {} }) => {
           {Object.entries(traits).map(([traitType, values]) => (
             <div className="mb-4" key={traitType}>
               <label className="block text-sm text-gray-400 mb-2 capitalize">
-                {traitType}
+                {traitType} ({values.length})
               </label>
               <select
                 className="w-full p-3 bg-gray-800 text-white border border-pink-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 focus:border-transparent transition-all hover:cursor-pointer"
@@ -145,8 +146,10 @@ const FilterSidebar = ({ onFilterChange, traits = {} }) => {
                 onChange={e => handleTraitChange(traitType, e.target.value)}
               >
                 <option value="">Any</option>
-                {values.map(val => (
-                  <option value={val} key={val}>{val}</option>
+                {values.map(({ value, count }) => (
+                  <option value={value} key={value}>
+                    {value} ({count})
+                  </option>
                 ))}
               </select>
             </div>
