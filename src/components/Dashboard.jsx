@@ -8,22 +8,28 @@ const Dashboard = () => {
   const { nfts } = useWeb3();
   const [filteredNfts, setFilteredNfts] = useState(nfts);
   const [activeFilters, setActiveFilters] = useState({
-    priceRange: '',
+    minPrice: '',
+    maxPrice: '',
     sortBy: 'newest',
+    filterBy: 'all',
     traits: {}
   });
 
   useEffect(() => {
     const sortedNfts = (activeFilters.sortBy === 'newest') ? nfts.sort((a, b) => a.id - b.id) : (activeFilters.sortBy === 'oldest') ? nfts.sort((a, b) => b.id - a.id) : (activeFilters.sortBy === 'price-low') ? nfts.sort((a, b) => a.price - b.price) : nfts.sort((a, b) => b.price - a.price);
 
-    const priceFilteredNfts = sortedNfts.filter(nft => {
-      if (activeFilters.priceRange === '') {
-        return true;
+    const listFilteredNfts = sortedNfts.filter(nft => {
+      if(activeFilters.filterBy === 'listed') {
+        return nft.price > 0;
       }
+      return true;
+    });
+
+    const priceFilteredNfts = listFilteredNfts.filter(nft => {
       const price = parseFloat(nft.price);
-      const priceRange = activeFilters.priceRange.split('-');
-      const minPrice = parseFloat(priceRange[0]);
-      const maxPrice = parseFloat(priceRange[1]);
+      const minPrice = activeFilters.minPrice ? parseFloat(activeFilters.minPrice) : 0;
+      const maxPrice = activeFilters.maxPrice ? parseFloat(activeFilters.maxPrice) : Infinity;
+      
       return price >= minPrice && price <= maxPrice;
     });
 
