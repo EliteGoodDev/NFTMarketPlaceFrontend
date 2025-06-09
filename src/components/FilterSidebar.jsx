@@ -1,24 +1,20 @@
 import { useState, useEffect } from 'react';
 
 const FilterSidebar = ({ onFilterChange, traits = {} }) => {
-  // Initialize dynamic traits state
-  const initialTraits = Object.fromEntries(
-    Object.keys(traits).map(trait => [trait, ''])
-  );
-
+  const [expandedTraits, setExpandedTraits] = useState({});
   const [filters, setFilters] = useState({
     minPrice: '',
     maxPrice: '',
     sortBy: 'newest',
     filterBy: 'all',
-    traits: initialTraits
+    traits: Object.fromEntries(Object.keys(traits).map(trait => [trait, []])) // Changed to array for multiple selections
   });
 
   // If traits prop changes (e.g. after fetch), update state
   useEffect(() => {
     setFilters(f => ({
       ...f,
-      traits: Object.fromEntries(Object.keys(traits).map(trait => [trait, '']))
+      traits: Object.fromEntries(Object.keys(traits).map(trait => [trait, []]))
     }));
   }, [traits]);
 
@@ -28,15 +24,26 @@ const FilterSidebar = ({ onFilterChange, traits = {} }) => {
     onFilterChange(newFilters);
   };
 
-  const handleTraitChange = (trait, value) => {
+  const toggleTraitExpansion = (traitType) => {
+    setExpandedTraits(prev => ({
+      ...prev,
+      [traitType]: !prev[traitType]
+    }));
+  };
+
+  const handleTraitChange = (traitType, value) => {
+    const currentValues = filters.traits[traitType] || [];
+    const newValues = currentValues.includes(value)
+      ? currentValues.filter(v => v !== value) // Remove if already selected
+      : [...currentValues, value]; // Add if not selected
+
     const newFilters = {
       ...filters,
       traits: {
         ...filters.traits,
-        [trait]: value
+        [traitType]: newValues
       }
     };
-    console.log(newFilters);
     setFilters(newFilters);
     onFilterChange(newFilters);
   };
@@ -137,21 +144,36 @@ const FilterSidebar = ({ onFilterChange, traits = {} }) => {
           <h3 className="text-lg font-semibold mb-3 text-gray-200">Traits</h3>
           {Object.entries(traits).map(([traitType, values]) => (
             <div className="mb-4" key={traitType}>
-              <label className="block text-sm text-gray-400 mb-2 capitalize">
-                {traitType} ({values.length})
-              </label>
-              <select
-                className="w-full p-3 bg-gray-800 text-white border border-pink-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 focus:border-transparent transition-all hover:cursor-pointer"
-                value={filters.traits[traitType] || ''}
-                onChange={e => handleTraitChange(traitType, e.target.value)}
+              <button
+                onClick={() => toggleTraitExpansion(traitType)}
+                className="w-full flex justify-between items-center text-left"
               >
-                <option value="">Any</option>
-                {values.map(({ value, count }) => (
-                  <option value={value} key={value}>
-                    {value} ({count})
-                  </option>
-                ))}
-              </select>
+                <label className="block text-sm font-medium text-gray-200 capitalize">
+                  {traitType} ({values.length})
+                </label>
+                <span className="text-gray-400">
+                  {expandedTraits[traitType] ? '▲' : '▼'}
+                </span>
+              </button>
+              
+              {expandedTraits[traitType] && (
+                <div className="mt-2 h-48 overflow-y-auto pr-2 space-y-2">
+                  {values.map(({ value, count }) => (
+                    <button
+                      key={value}
+                      onClick={() => handleTraitChange(traitType, value)}
+                      className={`w-full p-2 rounded-lg text-sm flex items-center justify-between
+                        ${filters.traits[traitType]?.includes(value)
+                          ? 'bg-pink-500 text-white'
+                          : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+                        }`}
+                    >
+                      <span className="truncate">{value}</span>
+                      <span className="ml-2 text-xs opacity-75">({count})</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </div>

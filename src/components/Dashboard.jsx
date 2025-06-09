@@ -35,10 +35,11 @@ const Dashboard = () => {
 
     const traitFilteredNfts = priceFilteredNfts.filter(nft => {
       return Object.keys(activeFilters.traits).every(trait => {
-        if(activeFilters.traits[trait] === '') {
-          return true;
+        const selectedValues = activeFilters.traits[trait];
+        if (selectedValues.length === 0) {
+          return true; // No filters selected for this trait
         }
-        return nft.traits[trait] === activeFilters.traits[trait];
+        return selectedValues.includes(nft.traits[trait]);
       });
     });
 
