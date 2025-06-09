@@ -146,7 +146,7 @@ const FilterSidebar = ({ onFilterChange, traits = {} }) => {
             <div className="mb-4" key={traitType}>
               <button
                 onClick={() => toggleTraitExpansion(traitType)}
-                className="w-full flex justify-between items-center text-left"
+                className="w-full flex justify-between items-center text-left cursor-pointer"
               >
                 <label className="block text-sm font-medium text-gray-200 capitalize">
                   {traitType} ({values.length})
@@ -162,7 +162,7 @@ const FilterSidebar = ({ onFilterChange, traits = {} }) => {
                     <button
                       key={value}
                       onClick={() => handleTraitChange(traitType, value)}
-                      className={`w-full p-2 rounded-lg text-sm flex items-center justify-between
+                      className={`w-full p-2 rounded-lg text-sm flex items-center justify-between cursor-pointer
                         ${filters.traits[traitType]?.includes(value)
                           ? 'bg-pink-500 text-white'
                           : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
