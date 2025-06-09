@@ -66,7 +66,7 @@ const Dashboard = () => {
               <div className="flex items-center space-x-2 bg-white/10 rounded-lg p-1">
                 <button
                   onClick={() => setViewMode('grid')}
-                  className={`p-2 rounded-lg transition-colors ${
+                  className={`p-2 rounded-lg transition-colors cursor-pointer ${
                     viewMode === 'grid' ? 'bg-pink-500 text-white' : 'text-gray-400 hover:text-white'
                   }`}
                 >
@@ -76,7 +76,7 @@ const Dashboard = () => {
                 </button>
                 <button
                   onClick={() => setViewMode('compact')}
-                  className={`p-2 rounded-lg transition-colors ${
+                  className={`p-2 rounded-lg transition-colors cursor-pointer ${
                     viewMode === 'compact' ? 'bg-pink-500 text-white' : 'text-gray-400 hover:text-white'
                   }`}
                 >
@@ -86,7 +86,7 @@ const Dashboard = () => {
                 </button>
                 <button
                   onClick={() => setViewMode('mosaic')}
-                  className={`p-2 rounded-lg transition-colors ${
+                  className={`p-2 rounded-lg transition-colors cursor-pointer ${
                     viewMode === 'mosaic' ? 'bg-pink-500 text-white' : 'text-gray-400 hover:text-white'
                   }`}
                 >
@@ -96,7 +96,7 @@ const Dashboard = () => {
                 </button>
                 <button
                   onClick={() => setViewMode('table')}
-                  className={`p-2 rounded-lg transition-colors ${
+                  className={`p-2 rounded-lg transition-colors cursor-pointer ${
                     viewMode === 'table' ? 'bg-pink-500 text-white' : 'text-gray-400 hover:text-white'
                   }`}
                 >
