@@ -11,7 +11,7 @@ import {
 } from '@rainbow-me/rainbowkit';
 import { WagmiProvider } from 'wagmi';
 import {
-  sepolia
+  mainnet
 } from 'wagmi/chains';
 import {
   QueryClientProvider,
@@ -22,7 +22,7 @@ import { useAccount, useReadContract } from 'wagmi';
 const config = getDefaultConfig({
   appName: 'NFT marketplace',
   projectId: import.meta.env.VITE_WALLET_CONNECT_PROJECT_ID,
-  chains: [sepolia],
+  chains: [mainnet],
   autoConnect: true,
 });
 
@@ -55,14 +55,23 @@ const Web3ProviderContent = ({ children }) => {
       setIsLoading(true);
       setError(null);
 
-      const nfts = await alchemy.nft.getNftsForContract(CONFIG.COLLECTION_ADDRESS, {
-        withMetadata: false,
-        limit: 10000 // Adjust this based on your collection size
-      });
+      let allNfts = [];
+      let pageKey = null;
+      
+      do {
+        const response = await alchemy.nft.getNftsForContract(CONFIG.COLLECTION_ADDRESS, {
+          withMetadata: false,
+          pageKey: pageKey,
+          limit: 100 // Alchemy's maximum per request
+        });
+        
+        allNfts = [...allNfts, ...response.nfts];
+        pageKey = response.pageKey;
+      } while (pageKey);
 
       const listedNfts = (await axios.get(`${CONFIG.API_URL}/listnft`)).data;
 
-      const transformedNFTs = nfts.nfts.map((nft) => {
+      const transformedNFTs = allNfts.map((nft) => {
         return {
           id: nft.tokenId,
           name: nft.name,
@@ -193,7 +202,7 @@ export const Web3Provider = ({ children }) => {
         <RainbowKitProvider 
           modalSize="compact" 
           showRecentTransactions={false}
-          initialChain={sepolia}
+          initialChain={mainnet}
           connectMode="manual"
         >
           <Web3ProviderContent>

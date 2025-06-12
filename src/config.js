@@ -1,16 +1,16 @@
 import { Network } from 'alchemy-sdk';
 
 export const CONFIG = {
-  COLLECTION_ADDRESS: '0xbdd324724ba03b76ed59d0d65a858247cf9a49f4',
+  COLLECTION_ADDRESS: '0x5d36b2d6bfff5dfb82392e6f33c862d8b2beaea1',
   MARKETPLACE_CONTRACT_ADDRESS: '0x145af4d3b84cc79b1352d80786c7aed6b0b87a25',
-  NETWORK: Network.ETH_SEPOLIA,
-  CHAIN_ID: 11155111, // Sepolia chain ID
-  CHAIN_NAME: 'Sepolia Testnet',
+  NETWORK: Network.ETH_MAINNET,
+  CHAIN_ID: 1, // Ethereum Mainnet chain ID
+  CHAIN_NAME: 'Ethereum Mainnet',
   CURRENCY_SYMBOL: 'ETH',
-  BLOCK_EXPLORER_URL: 'https://sepolia.etherscan.io',
+  BLOCK_EXPLORER_URL: 'https://etherscan.io',
   ALCHEMY_CONFIG: {
     apiKey: import.meta.env.VITE_ALCHEMY_API_KEY,
-    network: Network.ETH_SEPOLIA,
+    network: Network.ETH_MAINNET,
   },
   API_URL: import.meta.env.VITE_API_URL,
   MARKETPLACE_ABI: [
